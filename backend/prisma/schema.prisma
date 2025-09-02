@@ -1,0 +1,551 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum UserRole {
+  ADMIN
+  COMPANY
+  CONSULTANT
+}
+
+enum ApplicationStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum DocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MessageType {
+  TEXT
+  FILE
+}
+
+enum QuestionStatus {
+  OPEN
+  ANSWERED
+}
+
+enum CreditTransactionType {
+  PURCHASE
+  USAGE
+  REFUND
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  CLOSED_WON
+  CLOSED_LOST
+}
+
+enum DealStage {
+  PROSPECTING
+  QUALIFICATION
+  PROPOSAL
+  NEGOTIATION
+  CLOSED_WON
+  CLOSED_LOST
+}
+
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  TASK
+  NOTE
+}
+
+enum ContactType {
+  PRIMARY
+  SECONDARY
+  TECHNICAL
+  FINANCIAL
+}
+
+// Models
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  password    String
+  role        UserRole
+  firstName   String
+  lastName    String
+  phone       String?
+  isActive    Boolean  @default(true)
+  isApproved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company         Company?
+  consultant      Consultant?
+  chatMessages    ChatMessage[]   @relation("ApplicationMessages")
+  uploadedDocs    Document[]
+  userChatRooms   ChatRoom[]      @relation("UserChatRooms")
+  consultantChatRooms ChatRoom[]  @relation("ConsultantChatRooms")
+  sentMessages    Message[]       @relation("SentMessages")
+  assignedLeads   Lead[]          @relation("AssignedLeads")
+  assignedDeals   Deal[]          @relation("AssignedDeals")
+  assignedActivities Activity[]   @relation("AssignedActivities")
+  createdNotes    Note[]          @relation("CreatedNotes")
+
+  @@index([email], map: "idx_users_email")
+  @@index([role], map: "idx_users_role")
+  @@index([isActive], map: "idx_users_active")
+  @@map("users")
+}
+
+model Company {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  companyName   String
+  taxNumber     String   @unique
+  address       String
+  sector        String
+  employeeCount Int
+  isApproved    Boolean  @default(false)
+  approvedAt    DateTime?
+  approvedBy    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications     Application[]
+  documents        Document[]
+  chatMessages     ChatMessage[]
+  credits          Credit[]
+  creditTransactions CreditTransaction[]
+  questions        Question[]
+  checkups         Checkup[]
+  customer         Customer?
+
+  @@index([taxNumber], map: "idx_companies_tax_number")
+  @@index([isApproved], map: "idx_companies_approved")
+  @@index([sector], map: "idx_companies_sector")
+  @@map("companies")
+}
+
+model Consultant {
+  id             String    @id @default(uuid())
+  userId         String    @unique
+  email          String    @unique
+  experience     Int
+  specialization String[]
+  hourlyRate     Float?
+  bio            String?
+  certifications String?
+  cv             String?
+  coverLetter    String?
+  rating         Float?    @default(0)
+  totalReviews   Int       @default(0)
+  isApproved     Boolean   @default(false)
+  isVerified     Boolean   @default(false)
+  isActive       Boolean   @default(true)
+  approvedAt     DateTime?
+  approvedBy     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Relations
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications Application[]
+  questions    Question[]
+
+  @@index([email], map: "idx_consultants_email")
+  @@index([specialization], map: "idx_consultants_specialization")
+  @@index([isVerified], map: "idx_consultants_verified")
+  @@index([isActive], map: "idx_consultants_active")
+  @@map("consultants")
+}
+
+model IncentiveType {
+  id           String  @id @default(uuid())
+  name         String  @unique
+  description  String
+  requirements String[]
+  maxAmount    Decimal @db.Decimal(15, 2)
+  isActive     Boolean @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  applications Application[]
+
+  @@map("incentive_types")
+}
+
+model Application {
+  id              String            @id @default(uuid())
+  companyId       String
+  incentiveTypeId String
+  status          ApplicationStatus @default(DRAFT)
+  consultantId    String?
+  totalAmount     Decimal?          @db.Decimal(15, 2)
+  submittedAt     DateTime?
+  approvedAt      DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // Relations
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  incentiveType IncentiveType @relation(fields: [incentiveTypeId], references: [id])
+  consultant    Consultant?   @relation(fields: [consultantId], references: [id])
+  documents     Document[]
+  chatMessages  ChatMessage[]
+
+  @@index([companyId], map: "idx_applications_company")
+  @@index([incentiveTypeId], map: "idx_applications_incentive")
+  @@index([status], map: "idx_applications_status")
+  @@index([createdAt], map: "idx_applications_created")
+  @@map("applications")
+}
+
+model Document {
+  id            String         @id @default(uuid())
+  applicationId String
+  companyId     String
+  fileName      String
+  filePath      String
+  fileSize      Int
+  mimeType      String
+  status        DocumentStatus @default(PENDING)
+  uploadedBy    String
+  uploadedAt    DateTime       @default(now())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Relations
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  uploader    User        @relation(fields: [uploadedBy], references: [id])
+
+  @@index([applicationId], map: "idx_documents_application")
+  @@index([companyId], map: "idx_documents_company")
+  @@index([status], map: "idx_documents_status")
+  @@index([createdAt], map: "idx_documents_created")
+  @@map("documents")
+}
+
+model ChatRoom {
+  id           String   @id @default(uuid())
+  userId       String
+  consultantId String
+  subject      String?
+  status       String   @default("ACTIVE")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  user       User        @relation("UserChatRooms", fields: [userId], references: [id], onDelete: Cascade)
+  consultant User        @relation("ConsultantChatRooms", fields: [consultantId], references: [id], onDelete: Cascade)
+  messages   Message[]
+
+  @@index([userId], map: "idx_chat_rooms_user")
+  @@index([consultantId], map: "idx_chat_rooms_consultant")
+  @@map("chat_rooms")
+}
+
+model Message {
+  id         String      @id @default(uuid())
+  chatRoomId String
+  senderId   String
+  content    String
+  type       MessageType @default(TEXT)
+  isRead     Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+
+  // Relations
+  chatRoom ChatRoom @relation(fields: [chatRoomId], references: [id], onDelete: Cascade)
+  sender   User     @relation("SentMessages", fields: [senderId], references: [id])
+
+  @@index([chatRoomId], map: "idx_messages_chat_room")
+  @@index([senderId], map: "idx_messages_sender")
+  @@index([createdAt], map: "idx_messages_created")
+  @@map("messages")
+}
+
+model ChatMessage {
+  id            String      @id @default(uuid())
+  applicationId String
+  companyId     String
+  senderId      String
+  message       String
+  messageType   MessageType @default(TEXT)
+  createdAt     DateTime    @default(now())
+
+  // Relations
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sender      User        @relation("ApplicationMessages", fields: [senderId], references: [id])
+
+  @@index([applicationId], map: "idx_chat_messages_application")
+  @@index([companyId], map: "idx_chat_messages_company")
+  @@index([senderId], map: "idx_chat_messages_sender")
+  @@index([createdAt], map: "idx_chat_messages_created")
+  @@map("chat_messages")
+}
+
+model Credit {
+  id         String   @id @default(uuid())
+  companyId  String
+  amount     Int
+  usedAmount Int      @default(0)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId], map: "idx_credits_company")
+  @@index([expiresAt], map: "idx_credits_expires")
+  @@map("credits")
+}
+
+model CreditTransaction {
+  id          String                @id @default(uuid())
+  companyId   String
+  type        CreditTransactionType
+  amount      Int
+  description String
+  createdAt   DateTime              @default(now())
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId], map: "idx_credit_transactions_company")
+  @@index([type], map: "idx_credit_transactions_type")
+  @@index([createdAt], map: "idx_credit_transactions_created")
+  @@map("credit_transactions")
+}
+
+model Question {
+  id           String         @id @default(uuid())
+  companyId    String
+  consultantId String?
+  question     String
+  answer       String?
+  status       QuestionStatus @default(OPEN)
+  category     String
+  rating       Int?
+  createdAt    DateTime       @default(now())
+  answeredAt   DateTime?
+  updatedAt    DateTime       @updatedAt
+
+  // Relations
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  consultant Consultant? @relation(fields: [consultantId], references: [id])
+
+  @@index([companyId], map: "idx_questions_company")
+  @@index([consultantId], map: "idx_questions_consultant")
+  @@index([status], map: "idx_questions_status")
+  @@index([category], map: "idx_questions_category")
+  @@map("questions")
+}
+
+model Checkup {
+  id          String   @id @default(uuid())
+  companyId   String
+  data        Json
+  result      Json
+  creditsUsed Int
+  createdAt   DateTime @default(now())
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId], map: "idx_checkups_company")
+  @@index([createdAt], map: "idx_checkups_created")
+  @@map("checkups")
+}
+
+// CRM Models
+model Customer {
+  id          String   @id @default(uuid())
+  companyId   String?  @unique
+  name        String
+  email       String   @unique
+  phone       String?
+  address     String?
+  website     String?
+  industry    String?
+  size        String?
+  revenue     Decimal? @db.Decimal(15, 2)
+  description String?
+  tags        String[]
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  company    Company?   @relation(fields: [companyId], references: [id])
+  leads      Lead[]
+  deals      Deal[]
+  contacts   Contact[]
+  activities Activity[]
+  notes      Note[]
+
+  @@index([email], map: "idx_customers_email")
+  @@index([industry], map: "idx_customers_industry")
+  @@index([isActive], map: "idx_customers_active")
+  @@map("customers")
+}
+
+model Lead {
+  id          String     @id @default(uuid())
+  customerId  String
+  title       String
+  description String?
+  status      LeadStatus @default(NEW)
+  source      String?
+  value       Decimal?   @db.Decimal(15, 2)
+  probability Int?       // 0-100
+  expectedCloseDate DateTime?
+  assignedTo  String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  assignee   User?       @relation("AssignedLeads", fields: [assignedTo], references: [id])
+  deals      Deal[]
+  activities Activity[]
+  notes      Note[]
+
+  @@index([customerId], map: "idx_leads_customer")
+  @@index([status], map: "idx_leads_status")
+  @@index([assignedTo], map: "idx_leads_assigned")
+  @@map("leads")
+}
+
+model Deal {
+  id          String    @id @default(uuid())
+  customerId  String
+  leadId      String?
+  title       String
+  description String?
+  stage       DealStage @default(PROSPECTING)
+  value       Decimal   @db.Decimal(15, 2)
+  probability Int       // 0-100
+  expectedCloseDate DateTime?
+  actualCloseDate   DateTime?
+  assignedTo  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lead       Lead?       @relation(fields: [leadId], references: [id])
+  assignee   User?       @relation("AssignedDeals", fields: [assignedTo], references: [id])
+  activities Activity[]
+  notes      Note[]
+
+  @@index([customerId], map: "idx_deals_customer")
+  @@index([leadId], map: "idx_deals_lead")
+  @@index([stage], map: "idx_deals_stage")
+  @@index([assignedTo], map: "idx_deals_assigned")
+  @@map("deals")
+}
+
+model Contact {
+  id         String      @id @default(uuid())
+  customerId String
+  firstName  String
+  lastName   String
+  email      String
+  phone      String?
+  position   String?
+  type       ContactType @default(PRIMARY)
+  isPrimary  Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  // Relations
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  activities Activity[]
+  notes      Note[]
+
+  @@index([customerId], map: "idx_contacts_customer")
+  @@index([email], map: "idx_contacts_email")
+  @@index([type], map: "idx_contacts_type")
+  @@map("contacts")
+}
+
+model Activity {
+  id          String       @id @default(uuid())
+  customerId  String?
+  leadId      String?
+  dealId      String?
+  contactId   String?
+  type        ActivityType
+  title       String
+  description String?
+  scheduledAt DateTime?
+  completedAt DateTime?
+  assignedTo  String
+  isCompleted Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  customer  Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lead      Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  deal      Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  contact   Contact?  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignee  User      @relation("AssignedActivities", fields: [assignedTo], references: [id])
+
+  @@index([customerId], map: "idx_activities_customer")
+  @@index([leadId], map: "idx_activities_lead")
+  @@index([dealId], map: "idx_activities_deal")
+  @@index([contactId], map: "idx_activities_contact")
+  @@index([assignedTo], map: "idx_activities_assigned")
+  @@index([type], map: "idx_activities_type")
+  @@map("activities")
+}
+
+model Note {
+  id         String   @id @default(uuid())
+  customerId String?
+  leadId     String?
+  dealId     String?
+  contactId  String?
+  title      String?
+  content    String
+  createdBy  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lead     Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  deal     Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  contact  Contact?  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  author   User      @relation("CreatedNotes", fields: [createdBy], references: [id])
+
+  @@index([customerId], map: "idx_notes_customer")
+  @@index([leadId], map: "idx_notes_lead")
+  @@index([dealId], map: "idx_notes_deal")
+  @@index([contactId], map: "idx_notes_contact")
+  @@index([createdBy], map: "idx_notes_author")
+  @@map("notes")
+}

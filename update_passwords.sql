@@ -1,0 +1,1 @@
+UPDATE users SET password = '$2a$10$ZClaQb.A732/ao4m2LIZJOcVAYe1ewXwVoDnCi1T.Lky.NSzC8Pj2' WHERE email IN ('admin@test.com', 'consultant@test.com', 'demo@test.com');

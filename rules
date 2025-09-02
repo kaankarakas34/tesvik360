@@ -1,0 +1,524 @@
+Teşvik360 Proje Yapısı ve AI Kodlama Prompt'ları
+🏗️ Proje Genel Yapısı
+Teknoloji Stack'i
+Frontend Web: React.js + TypeScript + Tailwind CSS
+Mobile App: React Native + TypeScript
+Backend: Node.js + Express.js + TypeScript
+Database: PostgreSQL + Prisma ORM
+Authentication: JWT + bcrypt
+File Storage: AWS S3
+Real-time Chat: Socket.io
+Email: Nodemailer
+Payment: Stripe/PayTR
+📋 MODÜL 1: Database Schema ve Backend Setup
+Prompt 1.1: Database Schema Oluşturma
+PostgreSQL ve Prisma ORM kullanarak Teşvik360 teşvik danışmanlığı platformu için veritabanı şeması oluştur.
+
+GEREKSINIMLER:
+- 3 ana kullanıcı tipi: Admin, Şirket, Danışman
+- Kullanıcılar tablosu (users): id, email, password, role (ADMIN/COMPANY/CONSULTANT), firstName, lastName, phone, isActive, isApproved, createdAt, updatedAt
+- Şirketler tablosu (companies): id, userId, companyName, taxNumber, address, sector, employeeCount, isApproved, approvedAt, approvedBy
+- Danışmanlar tablosu (consultants): id, userId, experience, specialization, cv (file path), coverLetter, isApproved, approvedAt, approvedBy
+- Teşvik türleri tablosu (incentive_types): id, name, description, requirements, maxAmount
+- Teşvik başvuruları tablosu (applications): id, companyId, incentiveTypeId, status (DRAFT/REVIEW/APPROVED/REJECTED/COMPLETED), consultantId, totalAmount, submittedAt, approvedAt
+- Belgeler tablosu (documents): id, applicationId, fileName, filePath, fileType, uploadedBy, status (PENDING/APPROVED/REJECTED), uploadedAt
+- Chat mesajları tablosu (chat_messages): id, applicationId, senderId, message, messageType (TEXT/FILE), createdAt
+- Kredi sistemi tablosu (credits): id, companyId, amount, usedAmount, expiresAt
+- Kredi geçmişi tablosu (credit_transactions): id, companyId, type (PURCHASE/USAGE), amount, description, createdAt
+- Soru-Cevap tablosu (questions): id, companyId, consultantId, question, answer, status (OPEN/ANSWERED), createdAt, answeredAt
+- Teşvik checkup tablosu (checkups): id, companyId, data (JSON), result, creditsUsed, createdAt
+
+Tüm tabloları ilişkileriyle birlikte Prisma schema formatında oluştur.
+Prompt 1.2: Backend API Temel Yapı
+Node.js, Express.js, TypeScript ve Prisma kullanarak Teşvik360 için RESTful API backend yapısı oluştur.
+
+GEREKSINIMLER:
+- Klasör yapısı: src/controllers, src/routes, src/middleware, src/services, src/utils, src/types
+- Authentication middleware (JWT doğrulama)
+- Role-based authorization middleware (Admin, Company, Consultant)
+- Error handling middleware
+- CORS ayarları
+- Rate limiting
+- File upload middleware (multer)
+- Email service (nodemailer)
+- Environment variables yapılandırması
+- Logger (winston)
+- Validation middleware (joi veya zod)
+
+Ana route yapısı:
+- /api/auth (login, register, forgot-password)
+- /api/users (profile, update)
+- /api/admin (user management, approvals)
+- /api/company (dashboard, applications, checkup)
+- /api/consultant (dashboard, questions, applications)
+- /api/incentives (types, applications)
+- /api/documents (upload, download, approve)
+- /api/chat (messages, rooms)
+- /api/credits (purchase, usage)
+
+Her route için temel controller yapısını ve middleware kullanımını ekle.
+📋 MODÜL 2: Authentication ve User Management
+Prompt 2.1: Authentication Sistemi
+Teşvik360 için JWT tabanlı authentication sistemi oluştur.
+
+ÖZELLIKLER:
+- User registration (Şirket ve Danışman için ayrı formlar)
+- Email doğrulama
+- Login/Logout
+- Refresh token sistemi
+- Password reset (email ile)
+- Role-based access control
+- Account approval sistemi (admin onayı)
+- Brute force protection
+- Password hashing (bcrypt)
+
+API ENDPOINTS:
+- POST /api/auth/register/company
+- POST /api/auth/register/consultant  
+- POST /api/auth/login
+- POST /api/auth/refresh
+- POST /api/auth/logout
+- POST /api/auth/forgot-password
+- POST /api/auth/reset-password
+- GET /api/auth/verify-email/:token
+
+Validation, error handling ve security best practices dahil et.
+Prompt 2.2: Admin Panel User Management
+Admin paneli için kullanıcı yönetimi sistemi oluştur.
+
+ÖZELLIKLER:
+- Bekleyen şirket başvurularını listeleme ve onaylama
+- Bekleyen danışman başvurularını listeleme ve onaylama
+- Tüm kullanıcıları listeleme, filtreleme, arama
+- Kullanıcı detaylarını görüntüleme
+- Kullanıcı aktivasyon/deaktivasyon
+- Şirket ve danışman profil bilgilerini inceleme
+- Onay/Red sebepleri ile email gönderimi
+
+API ENDPOINTS:
+- GET /api/admin/pending-companies
+- POST /api/admin/approve-company/:id
+- POST /api/admin/reject-company/:id
+- GET /api/admin/pending-consultants
+- POST /api/admin/approve-consultant/:id
+- POST /api/admin/reject-consultant/:id
+- GET /api/admin/users
+- PUT /api/admin/user/:id/status
+
+Admin dashboard istatistikleri ve approval workflow'u dahil et.
+📋 MODÜL 3: Şirket Paneli Ana Özellikler
+Prompt 3.1: Teşvik Checkup Sistemi
+Şirketlerin teşvik miktarlarını hesaplayabileceği Checkup sistemi oluştur.
+
+ÖZELLIKLER:
+- Dinamik form yapısı (teşvik türüne göre)
+- Çalışan sayısı, maaş bilgileri, lokasyon vb. input alanları
+- Gerçek zamanlı hesaplama
+- Sonuç özet sayfası
+- PDF rapor oluşturma
+- Kredi sistemi entegrasyonu (standart üyelik: 3 kredi/ay)
+- Geçmiş checkup sonuçları listeleme
+
+HESAPLAMA LOGİĞİ:
+- Teşvik türü seçimi
+- Eligibility kriterleri kontrolü  
+- Maksimum teşvik miktarı hesaplama
+- Risk faktörleri analizi
+- Tahmini işlem süresi
+
+API ENDPOINTS:
+- GET /api/company/incentive-types
+- POST /api/company/checkup
+- GET /api/company/checkup-history
+- GET /api/company/checkup/:id/pdf
+- GET /api/company/credits
+
+Form validasyonu, hesaplama algoritmaları ve kredi yönetimi dahil et.
+Prompt 3.2: Soru-Cevap Sistemi
+Şirketlerin uzman danışmanlara soru sorabileceği Q&A sistemi oluştur.
+
+ÖZELLIKLER:
+- Soru gönderme formu
+- Kategori seçimi (İşgücü, Yatırım, AR-GE, vs.)
+- Danışmanlara otomatik bildirim
+- İlk cevaplayan danışman sistemi
+- Soru durumu takibi (Açık/Cevaplanmış)
+- Cevap rating sistemi
+- Geçmiş sorular ve cevaplar
+
+WORKFLOW:
+1. Şirket soru gönderir
+2. Tüm danışmanlara bildirim gider
+3. İlk cevaplayan danışman soruyu "claim" eder
+4. Danışman cevap gönderir
+5. Şirket cevabı değerlendirir
+
+API ENDPOINTS:
+- POST /api/company/questions
+- GET /api/company/questions
+- GET /api/company/questions/:id
+- POST /api/company/questions/:id/rate
+- GET /api/consultant/available-questions
+- POST /api/consultant/questions/:id/claim
+- POST /api/consultant/questions/:id/answer
+
+Real-time bildirim sistemi ve danışman rekabet mekanizması dahil et.
+Prompt 3.3: Ana Teşvik Başvuru Sistemi
+Şirketlerin teşvik başvurularını yapabileceği ana sistem oluştur.
+
+WORKFLOW AŞAMALARI:
+1. Teşvik türü seçimi
+2. Mevzuat gereksinimleri formu
+3. Belge yükleme aşaması
+4. Danışman/Admin onay süreci
+5. Chat sistemi (şirket-danışman)
+6. Final onay ve ibraz rehberi
+7. Durum takibi
+
+ÖZELLIKLER:
+- Çok aşamalı form yapısı
+- Drag & drop file upload
+- Belge önizleme ve indirgeme
+- Real-time chat sistemi
+- Belge approval workflow
+- Progress tracking
+- Email bildirimler
+- İbraz rehberi oluşturma
+
+API ENDPOINTS:
+- POST /api/company/applications
+- PUT /api/company/applications/:id
+- GET /api/company/applications
+- POST /api/company/applications/:id/documents
+- DELETE /api/company/documents/:id
+- GET /api/company/applications/:id/chat
+- POST /api/company/applications/:id/chat
+- GET /api/company/applications/:id/status
+
+Chat sistemi, file management ve approval workflow dahil et.
+📋 MODÜL 4: Danışman Paneli
+Prompt 4.1: Danışman Dashboard ve Başvuru Sistemi
+Danışman paneli için dashboard ve başvuru sistemi oluştur.
+
+DANIŞMAN BAŞVURU SÜRECİ:
+- CV upload (PDF)
+- Ön yazı (cover letter)
+- Uzmanlık alanları seçimi
+- Deneyim bilgileri
+- Admin onay süreci
+- Red/Onay bildirimleri
+
+DASHBOARD ÖZELLİKLERİ:
+- Aktif başvurular listesi
+- Bekleyen sorular
+- Gelir istatistikleri
+- Performance metrics
+- Yaklaşan deadline'lar
+
+API ENDPOINTS:
+- POST /api/consultant/application
+- GET /api/consultant/dashboard
+- GET /api/consultant/active-applications
+- GET /api/consultant/earnings
+- PUT /api/consultant/profile
+
+Başvuru validation, file handling ve dashboard analytics dahil et.
+Prompt 4.2: Danışman İş Akış Sistemi
+Danışmanların teşvik başvurularına yardım etme sistemi oluştur.
+
+ÖZELLIKLER:
+- Atanan başvurular listesi
+- Belge inceleme ve onaylama
+- Chat sistemi (şirket ile)
+- Başvuru durumu güncelleme
+- Eksik belgeler için geri bildirim
+- İbraz rehberi hazırlama
+- Başvuru tamamlama
+
+BELGE ONAY SÜRECİ:
+- Belge görüntüleme
+- Approve/Reject seçenekleri
+- Yorum ekleme
+- Düzeltme talepleri
+- Version control
+
+API ENDPOINTS:
+- GET /api/consultant/assigned-applications
+- POST /api/consultant/applications/:id/documents/:docId/approve
+- POST /api/consultant/applications/:id/documents/:docId/reject
+- POST /api/consultant/applications/:id/comments
+- PUT /api/consultant/applications/:id/status
+
+Document viewer, approval workflow ve feedback sistemi dahil et.
+📋 MODÜL 5: Chat ve Communication
+Prompt 5.1: Real-time Chat Sistemi
+Socket.io kullanarak şirket-danışman chat sistemi oluştur.
+
+ÖZELLIKLER:
+- Başvuru bazlı chat odaları
+- Real-time mesajlaşma
+- File sharing
+- Mesaj geçmişi
+- Typing indicators
+- Online/offline durumu
+- Mesaj delivery status
+- Notification sistemi
+
+CHAT ROOM YAPISI:
+- Her başvuru için ayrı chat room
+- Şirket, danışman ve admin erişimi
+- Mesaj encryption
+- Chat export özelliği
+
+SOCKET EVENTS:
+- join-room
+- send-message
+- file-share
+- typing
+- user-online
+- user-offline
+
+API ENDPOINTS:
+- GET /api/chat/rooms
+- GET /api/chat/rooms/:id/messages
+- POST /api/chat/rooms/:id/messages
+- POST /api/chat/rooms/:id/files
+
+Socket.io setup, room management ve file sharing dahil et.
+📋 MODÜL 6: Kredi Sistemi ve Ödeme
+Prompt 6.1: Kredi Yönetim Sistemi
+Şirketler için kredi sistemi oluştur.
+
+KREDİ SİSTEMİ:
+- Standart üyelik: 3 kredi/ay
+- Ek kredi satın alma: 100 TL/kredi
+- Kredi kullanım takibi
+- Otomatik kredi yenileme
+- Kredi geçmişi
+- Expiry date sistemi
+
+KULLANIM ALANLARI:
+- Teşvik checkup: 1 kredi
+- Ek danışman desteği: 2 kredi
+- Premium raporlar: 1 kredi
+
+API ENDPOINTS:
+- GET /api/company/credits/balance
+- POST /api/company/credits/purchase
+- GET /api/company/credits/history
+- POST /api/company/credits/use
+
+Payment gateway, credit calculation ve expiry management dahil et.
+Prompt 6.2: Ödeme Sistemi Entegrasyonu
+Stripe/PayTR entegrasyonu ile ödeme sistemi oluştur.
+
+ÖDEME ÖZELLİKLERİ:
+- Kredi satın alma
+- Subscription yönetimi
+- Ödeme geçmişi
+- Fatura oluşturma
+- Refund sistemi
+- Webhook handling
+
+FATURALAMA:
+- Otomatik fatura kesme
+- PDF fatura oluşturma
+- Email ile gönderim
+- Vergi hesaplamaları
+
+API ENDPOINTS:
+- POST /api/payments/create-intent
+- POST /api/payments/confirm
+- GET /api/payments/history
+- GET /api/payments/invoices/:id
+- POST /api/webhooks/stripe
+
+Payment security, webhook validation ve invoice generation dahil et.
+📋 MODÜL 7: Web Frontend (React)
+Prompt 7.1: React Web App Temel Yapısı
+React, TypeScript ve Tailwind CSS kullanarak Teşvik360 web uygulaması oluştur.
+
+PROJE YAPISI:
+- src/components (UI bileşenleri)
+- src/pages (sayfa bileşenleri)
+- src/services (API çağrıları)
+- src/hooks (custom hooks)
+- src/context (global state)
+- src/utils (yardımcı fonksiyonlar)
+- src/types (TypeScript tipleri)
+
+TEMEL BILEŞENLER:
+- Layout (Header, Sidebar, Footer)
+- Router setup (React Router)
+- Authentication context
+- Protected routes
+- Loading states
+- Error boundaries
+- Toast notifications
+- Modal sistemi
+
+SAYFALAR:
+- Landing page
+- Login/Register
+- Dashboard (role-based)
+- Profile
+- Settings
+
+Modern React patterns, TypeScript best practices ve responsive design dahil et.
+Prompt 7.2: Şirket Dashboard Web Arayüzü
+Şirket paneli için React dashboard arayüzü oluştur.
+
+DASHBOARD BILEŞENLERI:
+- Overview cards (aktif başvurular, kredi bakiyesi)
+- Recent activities timeline
+- Quick actions (yeni başvuru, checkup)
+- Charts (başvuru durumları, kredi kullanımı)
+- Notifications panel
+
+ANA SAYFALAR:
+- Dashboard home
+- Teşvik Checkup sayfası
+- Başvuru listesi
+- Başvuru detay sayfası
+- Soru-Cevap sayfası
+- Belge yönetimi
+- Chat arayüzü
+- Kredi yönetimi
+
+UI/UX ÖZELLIKLER:
+- Modern, temiz tasarım
+- Responsive layout
+- Loading skeletons
+- Error states
+- Success animations
+- Drag & drop file upload
+- Real-time updates
+
+React hooks, context API ve modern UI patterns dahil et.
+Prompt 7.3: Admin Panel Web Arayüzü
+Admin paneli için React admin dashboard oluştur.
+
+ADMIN ÖZELLIKLERI:
+- User management (approve/reject)
+- Application monitoring
+- System analytics
+- Content management
+- Settings panel
+
+SAYFALAR:
+- Admin dashboard
+- Pending approvals
+- User list ve detail
+- Application tracking
+- System logs
+- Analytics ve reports
+- Settings
+
+DATA VİZUALİZASYON:
+- Charts.js entegrasyonu
+- User statistics
+- Application trends
+- Revenue analytics
+- Performance metrics
+
+Admin authentication, role permissions ve data tables dahil et.
+📋 MODÜL 8: Mobile App (React Native)
+Prompt 8.1: React Native Temel Yapısı
+React Native ve TypeScript kullanarak Teşvik360 mobile app oluştur.
+
+PROJE YAPISI:
+- src/components
+- src/screens
+- src/navigation
+- src/services
+- src/hooks
+- src/context
+- src/utils
+- src/types
+
+NAVİGASYON:
+- Bottom tab navigation
+- Stack navigation
+- Drawer navigation (admin)
+- Authentication flow
+
+TEMEL ÖZELLİKLER:
+- AsyncStorage
+- Push notifications
+- File upload/download
+- Camera integration
+- Biometric authentication
+- Offline support
+
+iOS ve Android platform optimizasyonları dahil et.
+Prompt 8.2: Mobile Şirket Uygulaması
+Şirketler için React Native mobile uygulama arayüzü oluştur.
+
+EKRANLAR:
+- Dashboard
+- Teşvik Checkup
+- Başvuru listesi
+- Chat ekranları
+- Profile
+- Settings
+- Notifications
+
+MOBİL ÖZELLIKLER:
+- Touch gestures
+- Swipe actions
+- Pull to refresh
+- Infinite scrolling
+- Camera ile belge çekme
+- Push notifications
+- Offline cache
+
+Native iOS/Android UI components ve performance optimizations dahil et.
+📋 MODÜL 9: Entegrasyon ve Test
+Prompt 9.1: API Entegrasyonu ve Test
+Frontend ve backend entegrasyonu için API service layer oluştur.
+
+SERVICE KATMANI:
+- Axios interceptors
+- Error handling
+- Request/Response transformers
+- Loading states
+- Retry logic
+- Offline detection
+
+TEST SUITE:
+- Unit tests (Jest)
+- Integration tests
+- E2E tests (Cypress)
+- API tests
+- Mobile tests
+
+Authentication, caching ve error recovery dahil et.
+Prompt 9.2: Deployment ve DevOps
+Production deployment için DevOps yapılandırması oluştur.
+
+DEPLOYMENT:
+- Docker containerization
+- AWS/DigitalOcean setup
+- Database migration scripts
+- Environment configuration
+- SSL certificates
+- Domain setup
+
+CI/CD PIPELINE:
+- GitHub Actions
+- Automated testing
+- Build optimization
+- Deployment automation
+
+Monitoring, logging ve backup stratejileri dahil et.
+🚀 Uygulama Sırası
+Modül 1-2: Database ve Authentication (Backend temel)
+Modül 3: Şirket ana özellikleri
+Modül 4: Danışman sistemi
+Modül 5: Chat sistemi
+Modül 6: Ödeme sistemi
+Modül 7: Web frontend
+Modül 8: Mobile app
+Modül 9: Test ve deployment
+Her modülü tamamladıktan sonra test edin ve bir sonraki modüle geçin. Bu yaklaşım hem geliştirmeyi kolaylaştıracak hem de hataları erken tespit etmenizi sağlayacak.
+
